@@ -2,6 +2,7 @@ package com.px6.radio.vm
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import com.px6.radio.RadioApp
 import androidx.lifecycle.viewModelScope
 import com.px6.radio.BuildConfig
 import com.px6.radio.R
@@ -79,6 +80,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
 
     private val appContext = app.applicationContext
+
+    init {
+        // Es gibt genau eines (prozessweiter ViewModelStore in RadioApp). Wer von außen fragt, ob
+        // das Radio läuft — das Widget, später der Mediendienst —, liest dieses Kennzeichen.
+        (app as? RadioApp)?.radioRunning = true
+    }
 
     private val _state = MutableStateFlow(
         if (BuildConfig.DEBUG) FakeRadioRepository.initialState()
@@ -403,14 +410,18 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
             applyDiagnostics(_state.value.settings)
 
             stage("media") {
-                mediaSession = MediaSessionController(
-                    context = appContext,
-                    onPlay = { if (!_state.value.isPlaying) togglePlay() },
-                    // Live radio has no pause — external "stop"/"pause" both stop the audio.
-                    onStop = { if (_state.value.isPlaying) togglePlay() },
-                    onNext = ::next,
-                    onPrev = ::prev,
-                )
+                // Die Session gehört dem Prozess (RadioApp) und lebt länger als dieses ViewModel —
+                // wir hängen uns nur ein. Sonst wäre sie beim nächsten Start eine andere, und ein
+                // Mediendienst, der ihr Token schon hat, zeigte ins Leere.
+                mediaSession = getApplication<com.px6.radio.RadioApp>().mediaSession.also {
+                    it.attach(
+                        onPlay = { if (!_state.value.isPlaying) togglePlay() },
+                        // Live radio has no pause — external "stop"/"pause" both stop the audio.
+                        onStop = { if (_state.value.isPlaying) togglePlay() },
+                        onNext = ::next,
+                        onPrev = ::prev,
+                    )
+                }
             }
 
             // Vehicle broadcasts (outside temperature) — public, no hidden API.
@@ -615,7 +626,11 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                 null, playing = false, art = null,
             )
         }
-        runCatching { mediaSession?.release() }
+        // Nicht release(): die Session gehört dem Prozess. Aushängen und ehrlich auf STOPPED
+        // setzen, damit keine Taste mehr in ein abgeräumtes ViewModel läuft.
+        runCatching { (getApplication<android.app.Application>() as? RadioApp)?.radioRunning = false }
+        runCatching { mediaSession?.detach() }
+        runCatching { mediaSession?.stopped() }
         runCatching { hctCanBus?.release() }
         runCatching { carInfo?.release() }
         super.onCleared()

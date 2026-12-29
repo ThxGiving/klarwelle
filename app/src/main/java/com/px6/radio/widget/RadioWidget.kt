@@ -14,6 +14,7 @@ import android.util.Log
 import android.widget.RemoteViews
 import com.px6.radio.MainActivity
 import com.px6.radio.R
+import com.px6.radio.RadioApp
 import com.px6.radio.media.PlaybackService
 import java.io.File
 import java.util.concurrent.Executors
@@ -53,8 +54,21 @@ open class RadioWidget : AppWidgetProvider() {
         }
     }
 
-    /** Eine Taste: an die Session, wenn es eine gibt — sonst die App hochfahren. */
+    /**
+     * Eine Taste. Läuft das Radio, geht sie an die Session — dieselben Callbacks wie beim Lenkrad.
+     * Läuft es nicht, wird es **ohne Bildschirm** gestartet: Im Fahren will niemand erst die
+     * Oberfläche hochziehen, und was läuft, zeigen Benachrichtigung und Widget. Das frische
+     * ViewModel holt den zuletzt gehörten Sender von selbst zurück.
+     */
     private fun command(context: Context, action: String) {
+        val app = context.applicationContext as? RadioApp
+        if (app != null && !app.radioRunning) {
+            // Nur starten. Die Sendertasten hätten jetzt noch keine Liste, auf der sie blättern
+            // könnten — der Sender von zuletzt ist die ehrlichere Antwort auf jede der Tasten.
+            runCatching { app.ensureRadio() }
+                .onFailure { Log.w(TAG, "Start aus dem Widget: ${it.message}"); openApp(context) }
+            return
+        }
         val token = PlaybackService.liveSessionToken()
         val controls = token
             ?.let { runCatching { MediaControllerCompat(context, it) }.getOrNull() }

@@ -23,25 +23,62 @@ import android.support.v4.media.session.PlaybackStateCompat
  * Turning it off also turned the media keys off. So the session is simply always active now, and
  * the class is named for what it is.
  */
-class MediaSessionController(
-    context: Context,
-    private val onPlay: () -> Unit,
-    private val onStop: () -> Unit,
-    private val onNext: () -> Unit,
-    private val onPrev: () -> Unit,
-) {
+class MediaSessionController(context: Context) {
+
+    /**
+     * Wer die Tasten bekommt. Die Session gehört dem Prozess und lebt länger als das ViewModel —
+     * ein Browser-Dienst muss das Token schon in `onCreate` liefern können, lange bevor irgendein
+     * Radio-Backend steht. Deshalb hängt sich das ViewModel nur ein und wieder aus.
+     */
+    private class Handlers(
+        val onPlay: () -> Unit,
+        val onStop: () -> Unit,
+        val onNext: () -> Unit,
+        val onPrev: () -> Unit,
+    )
+
+    @Volatile private var handlers: Handlers? = null
+
     private val session = MediaSessionCompat(context.applicationContext, "Klarwelle").apply {
         setCallback(object : MediaSessionCompat.Callback() {
-            override fun onPlay() = this@MediaSessionController.onPlay()
+            // Kommt eine Taste an, während niemand eingehängt ist (Radio beendet, Prozess frisch),
+            // wird sie verworfen statt zu stürzen. Wer sie trotzdem bedient haben will, startet das
+            // Radio vorher — siehe RadioApp.ensureRadio().
+            override fun onPlay() = dispatch(Transport.PLAY)
             // Live radio has no pause — a hardware play/pause key maps its "pause" to stop, so it
             // behaves sensibly whatever the source sends.
-            override fun onStop() = this@MediaSessionController.onStop()
-            override fun onPause() = this@MediaSessionController.onStop()
-            override fun onSkipToNext() = this@MediaSessionController.onNext()
-            override fun onSkipToPrevious() = this@MediaSessionController.onPrev()
+            override fun onStop() = dispatch(Transport.STOP)
+            override fun onPause() = dispatch(Transport.STOP)
+            override fun onSkipToNext() = dispatch(Transport.NEXT)
+            override fun onSkipToPrevious() = dispatch(Transport.PREV)
         })
         isActive = true
     }
+
+    /**
+     * Eine Taste an das eingehängte Radio weiterreichen — oder verwerfen, wenn keins da ist. Eigene
+     * Methode, damit genau diese Weiche prüfbar ist, ohne eine echte Session zu bedienen.
+     */
+    internal fun dispatch(key: Transport) {
+        val h = handlers ?: return
+        when (key) {
+            Transport.PLAY -> h.onPlay()
+            Transport.STOP -> h.onStop()
+            Transport.NEXT -> h.onNext()
+            Transport.PREV -> h.onPrev()
+        }
+    }
+
+    /** Das ViewModel übernimmt die Tasten. */
+    fun attach(onPlay: () -> Unit, onStop: () -> Unit, onNext: () -> Unit, onPrev: () -> Unit) {
+        handlers = Handlers(onPlay, onStop, onNext, onPrev)
+    }
+
+    /** Das ViewModel ist weg — Tasten laufen ins Leere, die Session bleibt. */
+    fun detach() { handlers = null }
+
+    /** True, solange ein Radio hinter der Session steht. */
+    val attached: Boolean get() = handlers != null
 
     /** The session's token — the notification of [PlaybackService] mirrors this one session. */
     val token: MediaSessionCompat.Token get() = session.sessionToken
@@ -90,8 +127,24 @@ class MediaSessionController(
         )
     }
 
+    /**
+     * Es läuft nichts mehr, aber die Session bleibt bestehen: Sie gehört dem Prozess. Nur wenn der
+     * Prozess selbst geht, wird sie freigegeben ([release]).
+     */
+    fun stopped() {
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setState(PlaybackStateCompat.STATE_STOPPED, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_PAUSE)
+                .build()
+        )
+    }
+
     fun release() {
         session.isActive = false
         session.release()
     }
 }
+
+/** Die vier Tasten, die von außen kommen können (Lenkrad, Bluetooth, Widget, Mediendienst). */
+internal enum class Transport { PLAY, STOP, NEXT, PREV }

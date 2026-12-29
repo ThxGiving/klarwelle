@@ -81,9 +81,14 @@
 
         <!-- Holds the process in the foreground while something plays; the notification mirrors the
              media session. Playback itself stays in the ViewModel. -->
+        <!-- stopWithTask=false ist die Voreinstellung, steht hier aber ausdrücklich: Seit das
+             Radio dem Prozess gehört (RadioApp) und nicht mehr der Activity, ist das Wegwischen aus
+             der Übersicht eine bewusste Entscheidung — die Wiedergabe läuft weiter, aus geht sie
+             über "Beenden" oder Stopp. -->
         <service
             android:name=".media.PlaybackService"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="mediaPlayback">
             <!-- So the notification's buttons can route their media keys back to the session. -->
             <intent-filter>

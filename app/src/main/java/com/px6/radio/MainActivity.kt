@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,7 +60,13 @@ class MainActivity : ComponentActivity() {
     }
 
 
-    private val vm: RadioViewModel by viewModels()
+    /**
+     * Das ViewModel des **Prozesses**, nicht dieser Activity (siehe [RadioApp.radioViewModel]).
+     * Darum auch kein `by viewModels()` mehr: Der Bildschirm ist nur eine Ansicht auf ein Radio,
+     * das ohne ihn weiterläuft — nach dem Wegwischen aus der Übersicht und auf Automotive, wo das
+     * System den Mediendienst ganz ohne Activity startet.
+     */
+    private val vm: RadioViewModel by lazy { (application as RadioApp).radioViewModel() }
 
     /** Floating "now playing" window shown while the app is in the background and the radio plays. */
     private val overlay by lazy { MiniPlayerOverlay(this) }
@@ -156,7 +161,14 @@ class MainActivity : ComponentActivity() {
             // Confirmed "Beenden" -> finish the Activity, which runs ViewModel.onCleared() and tears
             // every backend down (no leaked DAB audio, no second instance on relaunch).
             val quit by vm.shouldFinish.collectAsStateWithLifecycle()
-            androidx.compose.runtime.LaunchedEffect(quit) { if (quit) finish() }
+            androidx.compose.runtime.LaunchedEffect(quit) {
+                if (quit) {
+                    // "Beenden" muss jetzt ausdrücklich abräumen: finish() allein räumt das
+                    // prozessweite ViewModel nicht mehr ab, das Radio liefe weiter.
+                    (application as RadioApp).shutdownRadio()
+                    finish()
+                }
+            }
             // Location permission for "follow the vehicle": asked at START when the setting is on
             // and the grant is missing. The request in the settings row only fires when the switch
             // is flipped — a switch that was already on (set before the request existed, or on a
