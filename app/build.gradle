@@ -14,8 +14,8 @@ android {
         applicationId 'io.github.thxgiving.klarwelle'
         minSdk 21
         targetSdk 35
-        versionCode 17
-        versionName '1.0.16'
+        versionCode 18
+        versionName '1.0.17'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -85,6 +85,11 @@ dependencies {
     implementation project(':omriusb')
     // RadioDNS resolver (official logos + IP simulcast bearers) — vendored hradio/radiodns.
     implementation project(':radiodns')
+    // Versteckte Radio-API: nur zum Übersetzen. compileOnly heißt, dass nichts davon in der APK
+    // landet — auf dem Gerät kommen die echten Klassen aus dem Framework. Die Tests binden das
+    // Modul dagegen richtig ein, damit die Umsetzung ProgramInfo -> FmState ohne Gerät prüfbar ist.
+    compileOnly project(':radio-stubs')
+    testImplementation project(':radio-stubs')
 
     implementation 'androidx.core:core-ktx:1.13.1'
     implementation 'androidx.datastore:datastore-preferences:1.1.1'

@@ -22,3 +22,5 @@ project(':omriusb').projectDir = file('omri-lib/omriusb')
 include ':radiodns'
 // RadioDNS resolver working copy (vendored hradio/radiodns, LGPL) — official logos + IP bearers.
 project(':radiodns').projectDir = file('radiodns-lib/radiodns')
+include ':radio-stubs'
+// Stubs der versteckten Radio-API (android.hardware.radio) — nur zum Übersetzen, nie in der APK.

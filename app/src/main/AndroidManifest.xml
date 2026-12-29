@@ -38,6 +38,11 @@
          Der Kommentar stand hier bisher ohne die Berechtigung selbst, die Selbsterteilung konnte
          also nie greifen (Befund der System-Seite, docs/android-automotive-anbindung.md Antwort 4). -->
     <uses-permission android:name="android.permission.MANAGE_USB" />
+    <!-- UKW über die Android-Radio-API auf unserem eigenen Automotive-Image (B2/B3). Ebenfalls
+         signature|privileged: Auf einem gewöhnlichen Gerät wird sie nicht erteilt, listModules
+         antwortet dann mit PERMISSION_DENIED und UKW bleibt schlicht aus — ohne Meldung, wie auf
+         jedem Tablet. -->
+    <uses-permission android:name="android.permission.ACCESS_BROADCAST_RADIO" />
     <!-- No storage permission needed: diagnostics/logs go to app-specific external dirs
          (getExternalFilesDirs, e.g. USB/Android/data/…/files) and the logo cache to filesDir. -->
 

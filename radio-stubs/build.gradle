@@ -1,0 +1,29 @@
+// Stubs der versteckten Android-Radio-API (android.hardware.radio, @SystemApi).
+//
+// Sie existieren NUR zum Übersetzen: Die App bindet sie mit `compileOnly` ein, in die APK gelangen
+// sie nicht — auf dem Gerät kommen die echten Klassen aus dem Framework. Reine Reflection reicht
+// hier nicht, weil `RadioTuner.Callback` eine abstrakte Klasse ist, von der abgeleitet werden muss.
+//
+// Signaturen gelesen aus AOSP android-11.0.0_r48, dem Quellstand unseres Images.
+//
+// Die Tests binden dieses Modul dagegen RICHTIG ein (`testImplementation`), damit die Umsetzung von
+// ProgramInfo auf FmState ohne Gerät prüfbar ist. Deshalb sind die Stubs schlichte Datenträger mit
+// funktionierenden Gettern statt der sonst üblichen "throw new RuntimeException(\"Stub!\")".
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+// android.jar nur zum Übersetzen der Stubs selbst: Sie nennen Framework-Typen (android.os.Handler),
+// bleiben aber ein gewöhnliches Jar — ein Android-Modul wäre für ein paar Signaturen zu viel.
+dependencies {
+    def props = new Properties()
+    def local = rootProject.file('local.properties')
+    if (local.exists()) local.withInputStream { props.load(it) }
+    def sdk = props.getProperty('sdk.dir') ?: System.getenv('ANDROID_HOME')
+    compileOnly files("$sdk/platforms/android-35/android.jar")
+}

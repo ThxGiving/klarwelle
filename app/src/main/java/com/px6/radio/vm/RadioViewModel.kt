@@ -491,19 +491,25 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                 // not a problem to show. A CarManager that exists but will not bind IS one: that is
                 // a head unit where FM should work.
                 if (!f.available) {
-                    val line = "FM inaktiv: " + (f.bindError ?: "CarManager nicht gefunden")
-                    if (f.carManagerPresent) addError("$line (CarManager IST da)")
+                    val line = "FM inaktiv: " + (hct?.bindError ?: "CarManager nicht gefunden")
+                    if (hct?.carManagerPresent == true) addError("$line (CarManager IST da)")
                     else Diag.write(appContext, DiagFile.FM, "$line — kein Fahrzeug-Tuner auf diesem Gerät\n", append = true)
+                } else {
+                    Diag.write(appContext, DiagFile.FM, "UKW über ${f.tunerName}\n", append = true)
                 }
                 launchCollect { f.state.collect(::onFm) }
                 // Ask the MCU to stream vehicle-status frames (temperature etc.) — as the ROM's
                 // "Fahrzeug" app does on screen open. A single request only yields ONE frame on this
                 // MCU (temperature then never updated — "kommt aber bleibt statisch"), so we re-arm
                 // it periodically to keep the status stream flowing.
-                launchCollect {
-                    while (true) {
-                        runCatching { f.requestVehicleData() }
-                        delay(20_000)
+                // Nur der HCT-Weg kennt das: Auf dem Automotive-Image gibt es keinen CarManager,
+                // und diese Schleife liefe ins Leere.
+                hct?.let { carManager ->
+                    launchCollect {
+                        while (true) {
+                            runCatching { carManager.requestVehicleData() }
+                            delay(20_000)
+                        }
                     }
                 }
             }

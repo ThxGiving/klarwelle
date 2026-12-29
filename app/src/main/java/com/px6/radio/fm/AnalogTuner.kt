@@ -56,13 +56,35 @@ interface AnalogTuner : FmFollowSource {
  */
 object AnalogTuners {
 
+    private const val TAG = "AnalogTuners"
+
     fun pick(
         context: Context,
         onSwc: (com.px6.radio.fm.SwcKey) -> Unit = {},
         onScanHit: (Int) -> Unit = {},
         onScanEnd: () -> Unit = {},
         paramSink: ((String) -> Boolean)? = null,
-    ): CarManagerTuner = CarManagerTuner(
-        context, onSwc = onSwc, onScanHit = onScanHit, onScanEnd = onScanEnd, paramSink = paramSink,
-    )
+    ): AnalogTuner {
+        // 1. Der CarManager zuerst: Auf einem HCT-Originalsystem bleibt alles, wie es ist.
+        val carManager = CarManagerTuner(
+            context, onSwc = onSwc, onScanHit = onScanHit, onScanEnd = onScanEnd, paramSink = paramSink,
+        )
+        if (carManager.available) return carManager
+
+        // 2. Sonst der Android-Weg, falls dieses Gerät ihn hat.
+        val broadcast = runCatching {
+            BroadcastRadioTuner.openIfAvailable(context, onScanHit = onScanHit, onScanEnd = onScanEnd)
+        }.onFailure { android.util.Log.w(TAG, "Broadcast Radio: ${it.message}") }.getOrNull()
+        if (broadcast != null) {
+            // Den ungenutzten CarManager-Tuner wieder freigeben — er hat beim Binden schon einen
+            // Thread gestartet.
+            runCatching { carManager.release() }
+            android.util.Log.i(TAG, "UKW über Broadcast Radio")
+            return broadcast
+        }
+
+        // 3. Kein UKW. Der CarManager-Tuner wird trotzdem zurückgegeben: Er trägt die Diagnose
+        //    (bindError, carManagerPresent), und `available` ist false — wie bisher ohne Meldung.
+        return carManager
+    }
 }
