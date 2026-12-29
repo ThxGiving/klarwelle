@@ -63,11 +63,19 @@ class AudioRouter(
      *  cross-fades cleanly (to DAB) or clears fast (to the instant analog tuner) instead of overlapping
      *  at mismatched lengths. Called whenever audio routes back to DAB or the analog tuner. */
     private val stopIp: (Long) -> Unit = {},
+    /** Lautstärke des Internet-Streams, ohne ihn zu stoppen — für das kurze Stummschalten bei einer
+     *  fremden Ansage. No-op in Tests / ohne Player. */
+    private val setIpVolume: (Float) -> Unit = {},
 ) {
     private val mutex = Mutex()
 
     @Volatile
     var current: AudioSource? = null
+        private set
+
+    /** True, solange eine fremde Ansage uns stummgeschaltet hat (siehe [setMuted]). */
+    @Volatile
+    var muted: Boolean = false
         private set
 
     /**
@@ -102,9 +110,10 @@ class AudioRouter(
             runCatching { primeDabFadeIn() }
             runCatching { tune() }.onFailure { Log.w(TAG, "dab tune: ${it.message}") }
         } else {
-            runCatching { setDabVolume(1f) }
+            runCatching { setDabVolume(if (muted) 0f else 1f) }
             runCatching { tune() }.onFailure { Log.w(TAG, "dab tune: ${it.message}") }
         }
+        if (muted) applyMute()
     }
 
     /** Ramp the DAB output volume from → to over the switch fade (~360 ms, matched to the internet
@@ -131,6 +140,7 @@ class AudioRouter(
             current = AudioSource.ANALOG
         }
         runCatching { tune() }.onFailure { Log.w(TAG, "analog tune: ${it.message}") }
+        if (muted) applyMute()
     }
 
     /**
@@ -143,6 +153,7 @@ class AudioRouter(
         runCatching { exitAnalog() }.onFailure { Log.w(TAG, "exitAnalog: ${it.message}") }
         current = AudioSource.IP
         runCatching { startIp(url) }.onFailure { Log.w(TAG, "startIp: ${it.message}") }
+        if (muted) applyMute()
     }
 
     /** DAB audio level without changing the source — used by the following crossfade. */
@@ -150,8 +161,33 @@ class AudioRouter(
         if (current == AudioSource.DAB) runCatching { setDabVolume(v) }
     }
 
+    /**
+     * Kurz still, ohne die Quelle aufzugeben — eine fremde Ansage (Navi, Anruf) hat den Fokus
+     * vorübergehend. Danach läuft es **live** weiter, deshalb wird nichts gestoppt: DAB und
+     * Internet gehen nur auf null, der analoge Tuner vom Verstärker runter.
+     *
+     * Der Zustand wird gemerkt, damit ein Quellenwechsel währenddessen nicht aus Versehen wieder
+     * laut wird.
+     */
+    suspend fun setMuted(muted: Boolean) = mutex.withLock {
+        this.muted = muted
+        applyMute()
+    }
+
+    private fun applyMute() {
+        when (current) {
+            AudioSource.DAB -> runCatching { setDabVolume(if (muted) 0f else 1f) }
+            AudioSource.IP -> runCatching { setIpVolume(if (muted) 0f else 1f) }
+            // UKW kennt Android nicht als Player und kann es nicht absenken — also wirklich vom
+            // Verstärker nehmen und danach wieder drauf (auf AAOS später über AnalogAudio, B4).
+            AudioSource.ANALOG -> runCatching { if (muted) exitAnalog() else enterAnalog() }
+            else -> Unit
+        }
+    }
+
     /** Silence everything (mute / no reception). */
     suspend fun silenceAll() = mutex.withLock {
+        muted = false      // ein Stopp, kein Warten auf eine Ansage
         runCatching { exitAnalog() }
         runCatching { stopIp(QUICK_MS) }
         runCatching { setDabVolume(0f) }
@@ -186,6 +222,7 @@ class AudioRouter(
             primeDabFadeIn = { dab()?.primeFadeIn() },
             startIp = { url -> ip?.play(url) },
             stopIp = { ms -> ip?.stop(ms) },
+            setIpVolume = { v -> ip?.setVolume(v) },
         )
     }
 }

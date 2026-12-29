@@ -28,10 +28,13 @@ class AudioRouterTest {
         val dabAudible get() = dabVolume > 0f
         val bothAudible get() = dabAudible && analogRouted
 
+        var ipVolume = 1f
+
         fun router() = AudioRouter(
             setDabVolume = { v -> dabVolume = v; log += "dab=$v" },
             enterAnalog = { analogRouted = true; log += "analog+" },
             exitAnalog = { analogRouted = false; log += "analog-" },
+            setIpVolume = { v -> ipVolume = v; log += "ip=$v" },
         )
     }
 
@@ -177,5 +180,68 @@ class AudioRouterTest {
             AudioSource.SILENCED -> {}   // silenceAll is not exercised here
             null -> {}
         }
+    }
+
+    // ---- kurze fremde Ansage (Audiofokus) --------------------------------------------------
+
+    /**
+     * Still, aber nicht gestoppt: Nach einer Navi-Ansage läuft Radio **live** weiter. Deshalb geht
+     * DAB nur auf null statt den Decoder anzuhalten.
+     */
+    @Test
+    fun `eine Ansage schaltet DAB still und danach wieder laut`() = runTest {
+        val hw = FakeAudio()
+        val router = hw.router()
+        router.toDab { }
+
+        router.setMuted(true)
+        assertFalse("während der Ansage darf nichts zu hören sein", hw.dabAudible)
+        assertEquals(AudioSource.DAB, router.current)
+
+        router.setMuted(false)
+        assertTrue("danach läuft es live weiter", hw.dabAudible)
+    }
+
+    /** UKW kennt Android nicht als Player — es muss wirklich vom Verstärker. */
+    @Test
+    fun `eine Ansage nimmt UKW vom Verstaerker und danach wieder drauf`() = runTest {
+        val hw = FakeAudio()
+        val router = hw.router()
+        router.toAnalog { }
+
+        router.setMuted(true)
+        assertFalse(hw.analogRouted)
+        router.setMuted(false)
+        assertTrue(hw.analogRouted)
+    }
+
+    /** Wer während der Ansage das Band wechselt, darf damit nicht die Ansage übertönen. */
+    @Test
+    fun `ein Bandwechsel waehrend der Ansage bleibt still`() = runTest {
+        val hw = FakeAudio()
+        val router = hw.router()
+        router.toDab { }
+        router.setMuted(true)
+
+        router.toAnalog { }
+        assertFalse("der neue Tonweg wäre sonst sofort laut", hw.analogRouted)
+
+        router.setMuted(false)
+        assertTrue(hw.analogRouted)
+    }
+
+    /** Stopp ist kein Warten: Danach darf keine Stummschaltung mehr nachhängen. */
+    @Test
+    fun `silenceAll hebt die Stummschaltung auf`() = runTest {
+        val hw = FakeAudio()
+        val router = hw.router()
+        router.toDab { }
+        router.setMuted(true)
+
+        router.silenceAll()
+        assertFalse(router.muted)
+
+        router.toDab { }
+        assertTrue("sonst bliebe das Radio nach dem nächsten Start stumm", hw.dabAudible)
     }
 }

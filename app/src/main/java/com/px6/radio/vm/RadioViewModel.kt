@@ -93,6 +93,25 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
     )
     val state: StateFlow<RadioUiState> = _state.asStateFlow()
 
+    /**
+     * Der Audiofokus. Bis 1.0.12 hat Klarwelle ihn nie angefordert — eine Navi-Ansage oder ein
+     * Anruf lief ungebremst gegen das Radio. DAB und Internet senkt Android selbst ab; UKW kennt es
+     * nicht und muss von uns stumm geschaltet werden (siehe FocusKeeper).
+     */
+    private val focus: com.px6.radio.audio.FocusKeeper by lazy {
+        com.px6.radio.audio.AndroidFocus.keeper(
+            appContext,
+            onStop = {
+                // Endgültig verloren (anderer Dauerton): anhalten wie bei einem Druck auf Stopp.
+                if (_state.value.isPlaying) togglePlay()
+            },
+            onMute = { muted ->
+                // Kurze fremde Ansage: still, aber nichts stoppen — danach läuft es live weiter.
+                viewModelScope.launch { runCatching { router?.setMuted(muted) } }
+            },
+        )
+    }
+
     private val store = RadioStore(appContext)
     private val guard = BootGuard(appContext)
     /** Vehicle-position location code for ASA (annex F). Matched ALONGSIDE the fixed codes, never
@@ -636,6 +655,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
         }
         // Nicht release(): die Session gehört dem Prozess. Aushängen und ehrlich auf STOPPED
         // setzen, damit keine Taste mehr in ein abgeräumtes ViewModel läuft.
+        runCatching { focus.abandon() }
         runCatching { (getApplication<android.app.Application>() as? RadioApp)?.radioRunning = false }
         runCatching { mediaSession?.detach() }
         runCatching { mediaSession?.stopped() }
@@ -1187,6 +1207,18 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
      */
     private fun startAudioWorker() = viewModelScope.launch(Dispatchers.IO) {
         for (cmd in audioCmds) {
+            // Ton erst nach Zusage. Die eine Stelle, an der etwas hörbar wird, ist auch die eine
+            // Stelle, an der der Fokus geholt wird — und beim Wechsel UKW ↔ DAB/Internet wird die
+            // Anfrage erneuert, weil nur UKW sich selbst stumm schalten muss.
+            val wanted = when (cmd) {
+                is AudioCmd.PlayDab -> com.px6.radio.audio.AudioSource.DAB
+                is AudioCmd.PlayAnalog -> com.px6.radio.audio.AudioSource.ANALOG
+                is AudioCmd.PlayIp -> com.px6.radio.audio.AudioSource.IP
+            }
+            if (!focus.hold(wanted)) {
+                android.util.Log.w("RadioViewModel", "kein Audiofokus — bleibt still")
+                continue
+            }
             when (cmd) {
                 is AudioCmd.PlayDab -> {
                     val fade = false   // soft crossfade removed — switches are immediate
@@ -1764,7 +1796,11 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
         val playing = !_state.value.isPlaying
         _state.update { it.copy(isPlaying = playing) }
         // Stopping cancels a switch in flight; the loader must not outlive it.
-        if (!playing) clearTuning(null)
+        if (!playing) {
+            clearTuning(null)
+            // Wir spielen nicht mehr — Fokus zurückgeben, sonst bleibt alles andere leise.
+            runCatching { focus.abandon() }
+        }
         // Demo mode has no tuner, but it does have the internet player — and that one is genuinely
         // audible on the emulator. Skipping the whole method left the stream playing while the button
         // said "paused". Handle IP here and return before touching hardware that isn't there.
