@@ -28,7 +28,9 @@ import com.px6.radio.logo.RadioDnsLogos
 import com.px6.radio.logo.LogoStore
 import com.px6.radio.net.RadioVisClient
 import eu.hradio.core.radiodns.PxRadioDnsLookup
-import com.px6.radio.fm.FmController
+import com.px6.radio.fm.AnalogTuner
+import com.px6.radio.fm.AnalogTuners
+import com.px6.radio.fm.CarManagerTuner
 import com.px6.radio.fm.FmState
 import com.px6.radio.fm.SwcKey
 import com.px6.radio.following.ServiceFollowingEngine
@@ -243,7 +245,15 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
 
     // Backends — created lazily inside guarded stages (may be null if disabled/failed).
     private var dab: DabController? = null
-    private var fm: FmController? = null
+    /** Der analoge Tuner, so wie ihn alle benutzen — welche Bauart dahintersteckt, ist egal. */
+    private var fm: AnalogTuner? = null
+
+    /**
+     * Derselbe Tuner, aber als CarManager-Bauart — für das, was es nur auf einem HCT-Gerät gibt
+     * (Lenkradtasten, Fahrzeugdaten, CarManager-Diagnose). Auf dem Automotive-Image bleibt das
+     * null, und die HCT-Eigenheiten laufen schlicht nicht an.
+     */
+    private var hct: CarManagerTuner? = null
     private var mediaSession: MediaSessionController? = null
     private var hctCanBus: HctCanBus? = null
     private var following: ServiceFollowingEngine? = null
@@ -360,7 +370,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
             // If the VW profile syncs the vehicle time into the system clock, this is car time.
             launchCollect {
                 while (true) {
-                    val light = runCatching { fm?.booleanState("headlight") }.getOrNull()
+                    val light = runCatching { hct?.booleanState("headlight") }.getOrNull()
                     _state.update {
                         it.copy(
                             clock = currentClock(),
@@ -467,12 +477,13 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                 // (the working ROM app) also constructs CarManager on the main thread.
                 val sink: ((String) -> Boolean)? =
                     hctCanBus?.let { cb -> { p: String -> cb.setCanParameters(p) } }
-                val f = FmController(
+                val f = AnalogTuners.pick(
                     appContext, onSwc = ::onSwc,
                     onScanHit = ::onFmScanHit, onScanEnd = ::onFmScanEnd,
                     paramSink = sink,
                 )
                 fm = f
+                hct = f as? CarManagerTuner
                 if (!BuildConfig.DEBUG) _state.update { it.copy(fmAvailable = f.available) }
                 // Now that we know whether FM exists, settle the default band (Internet if nothing else).
                 reconcileBand()
@@ -719,10 +730,10 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
             )
             append("dabStageDisabled=${guard.isDisabled("dab")}\n")
             append("fmAvailable=${s.fmAvailable}\n")
-            append("fm.carManagerPresent=${fm?.carManagerPresent} fm.available=${fm?.available}\n")
-            append("fm.bindError=${fm?.bindError}\n")
-            append("fm.carManagerCtors=${fm?.carManagerCtors}\n")
-            append("fm.mode=${fm?.mode}\n")
+            append("tuner=${fm?.tunerName} carManagerPresent=${hct?.carManagerPresent} available=${fm?.available}\n")
+            append("fm.bindError=${hct?.bindError}\n")
+            append("fm.carManagerCtors=${hct?.carManagerCtors}\n")
+            append("fm.mode=${hct?.mode}\n")
             // Screen geometry in BOTH units. The layouts are written in dp, but the head unit is
             // specified in pixels — without the density the two cannot be reconciled, and dialogs
             // that looked right on a 1024x600 mdpi emulator came out cut off on the real panel.

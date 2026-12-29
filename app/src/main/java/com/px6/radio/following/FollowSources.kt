@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
  * (see the following simulator in the test sources) instead of the real omri/CarManager stack —
  * so the whole DAB->FM->IP behaviour can be observed and stepped on a PC, with no hardware.
  *
- * [com.px6.radio.dab.DabController] and [com.px6.radio.fm.FmController] implement these directly
+ * [com.px6.radio.dab.DabController] and [com.px6.radio.fm.AnalogTuner] implement these directly
  * (the members already match); nothing about production wiring changes.
  */
 interface DabFollowSource {

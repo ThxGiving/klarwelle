@@ -47,7 +47,7 @@ enum class AudioSource {
  * The router is deliberately built from three plain functions rather than the two controllers, so
  * the whole mutex can be exercised in a JVM unit test with no Android and no hardware. The factory
  * [from] wires it to the real [com.px6.radio.dab.DabController] /
- * [com.px6.radio.fm.FmController].
+ * [com.px6.radio.fm.AnalogTuner].
  */
 class AudioRouter(
     private val setDabVolume: (Float) -> Unit,
@@ -212,7 +212,7 @@ class AudioRouter(
          */
         fun from(
             dab: () -> com.px6.radio.dab.DabController?,
-            fm: () -> com.px6.radio.fm.FmController?,
+            fm: () -> com.px6.radio.fm.AnalogTuner?,
             ip: IpPlayer? = null,
         ): AudioRouter = AudioRouter(
             setDabVolume = { v -> dab()?.setVolume(v) },

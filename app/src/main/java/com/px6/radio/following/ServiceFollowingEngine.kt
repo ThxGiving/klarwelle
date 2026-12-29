@@ -39,7 +39,7 @@ data class FollowingUiState(
  * the RDS-PI matches, and crossfades (fading the DAB audio out via [DabController.setVolume] while
  * FM takes over the amp). When DAB recovers it fades back.
  *
- * **Gated on FM availability**: without a bound [FmController] (pure DAB+ device) following is
+ * **Gated on FM availability**: without a bound [com.px6.radio.fm.AnalogTuner] (pure DAB+ device) following is
  * inert — [configure] with a null/unavailable FM keeps it on DAB forever.
  *
  * Content is not time-aligned (DAB is delayed vs. FM); the switch is deliberately made during the

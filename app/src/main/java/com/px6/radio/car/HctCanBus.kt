@@ -14,7 +14,7 @@ import android.util.Log
  * Its one job today: [setCanParameters] is a passthrough to `CarManager.setParameters()`
  * (CanBusServer delegates via BaseApplication straight to the CarManager). That lets the FM tuner
  * be driven (`ctl_radio_*`, `av_channel_enter=fm`, …) **without** hidden-API reflection, which the
- * ROM blocks for non-system apps — so it is the fallback transport [com.px6.radio.fm.FmController]
+ * ROM blocks for non-system apps — so it is the fallback transport [com.px6.radio.fm.CarManagerTuner]
  * uses when the direct CarManager path fails.
  *
  * Binds `android.microntek.canbus.CanBusServer` and talks raw AIDL (`IBinder.transact` with the

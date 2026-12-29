@@ -44,7 +44,7 @@ data class FmState(
  * Reverse-engineered from the ROM app HCT4Radio (com.microntek.radio.RadioService);
  * see docs and golf5-cluster-nav decompiled sources.
  */
-class FmController(
+class CarManagerTuner(
     context: Context,
     private val onSwc: (SwcKey) -> Unit = {},
     /** A station the MCU auto-seek locked onto (frequency in kHz). */
@@ -56,7 +56,10 @@ class FmController(
      * CanBusServer.setCanParameters() delegates straight to CarManager.setParameters().
      */
     private val paramSink: ((String) -> Boolean)? = null,
-) : com.px6.radio.following.FmFollowSource {
+) : AnalogTuner {
+
+    /** Der Weg über die versteckte `android.microntek.CarManager` der HCT-Originalsysteme. */
+    override val tunerName: String get() = "CarManager"
 
     private val appContext = context.applicationContext
 
@@ -293,7 +296,7 @@ class FmController(
     fun isBootComplete(): Boolean = boolState("boot_complete")
 
     /** Route audio to FM (call after boot_complete). */
-    fun enterFm() {
+    override fun enterFm() {
         trace("enterFm: av_focus_gain=fm, av_channel_enter=fm, applyRdsConfig")
         set("av_focus_gain=fm")
         set("av_channel_enter=fm")
@@ -328,12 +331,12 @@ class FmController(
         if (f > 0) set("ctl_radio_frequency=$f")
     }
 
-    fun exitFm() {
+    override fun exitFm() {
         set("av_focus_loss=fm")
         set("av_channel_exit=fm")
     }
 
-    fun isFmActive(): Boolean = "fm" == stringState("av_channel")
+    override fun isFmActive(): Boolean = "fm" == stringState("av_channel")
 
     /** Tune directly. [khz] e.g. 100400 for 100.4 MHz (CarManager expects kHz).
      *
@@ -350,17 +353,17 @@ class FmController(
 
     @Volatile private var lastTunedKhz = 0
 
-    fun tuneUp() = set("ctl_radio_tune=up")
-    fun tuneDown() = set("ctl_radio_tune=down")
-    fun seekUp() = set("ctl_radio_seek=up")
-    fun seekDown() = set("ctl_radio_seek=down")
+    override fun tuneUp() = set("ctl_radio_tune=up")
+    override fun tuneDown() = set("ctl_radio_tune=down")
+    override fun seekUp() = set("ctl_radio_seek=up")
+    override fun seekDown() = set("ctl_radio_seek=down")
 
     /**
      * Autostore sweep — the MCU searches the whole band in hardware and pushes each station it finds
      * (with real field strength), exactly as the factory radio does. Far more reliable than an
      * app-driven step loop, which depends on per-step seek events that some boxes never emit.
      */
-    fun autoScan() {
+    override fun autoScan() {
         autoSeeking = true
         sawFreqSinceScan = false
         // Keep the trace across scans (a mid-session capture must still show the RDS events that came
@@ -370,7 +373,7 @@ class FmController(
     }
 
     /** Stop treating incoming seek events as an auto-sweep (e.g. the caller cancelled the scan). */
-    fun cancelAutoScan() {
+    override fun cancelAutoScan() {
         autoSeeking = false
     }
     /**
@@ -382,11 +385,11 @@ class FmController(
      */
     fun requestVehicleData() = set("canbus_rsp=46,129,1,1,124")
 
-    fun setRds(on: Boolean) = set("ctl_radio_rds=${if (on) 1 else 0}")
-    fun setTa(on: Boolean) = set("ctl_radio_ta=${if (on) 1 else 0}")
-    fun setAf(on: Boolean) = set("ctl_radio_af=${if (on) 1 else 0}")
+    override fun setRds(on: Boolean) = set("ctl_radio_rds=${if (on) 1 else 0}")
+    override fun setTa(on: Boolean) = set("ctl_radio_ta=${if (on) 1 else 0}")
+    override fun setAf(on: Boolean) = set("ctl_radio_af=${if (on) 1 else 0}")
 
-    fun release() {
+    override fun release() {
         handler?.removeCallbacks(rdsTimeout)
         try {
             mDetach?.invoke(car)
@@ -554,7 +557,7 @@ class FmController(
     }
 
     private companion object {
-        const val TAG = "FmController"
+        const val TAG = "CarManagerTuner"
         const val RDS_TIMEOUT_MS = 10_000L   // no RDS for this long → drop the stale name (as the ROM)
         const val SNAPSHOT_MS = 3_000L       // periodic FM/RDS ground-truth snapshot interval
         const val TRACE_MAX_LINES = 4000      // bounded on-device event capture (klarwelle-fm.txt)
