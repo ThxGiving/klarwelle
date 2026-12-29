@@ -2,7 +2,6 @@ package com.px6.radio.media
 
 import android.content.ContentProvider
 import android.content.ContentValues
-import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -38,20 +37,16 @@ class LogoProvider : ContentProvider() {
     }
 
     /**
-     * Zwei Arten von URI, beide ohne Pfade:
-     *  - `/<schlüssel>` — ein Senderlogo aus dem Cache,
-     *  - `/art/<prüfsumme>` — das Bild der laufenden Wiedergabe (bei DAB die Slideshow).
+     * Eine Art von URI, und keine Pfade: `/<schlüssel>` — ein Senderlogo aus dem Cache. Mehr liefert
+     * dieser Provider nicht; das laufende Slideshow-Bild bleibt Sache von Klarwelles eigener
+     * Oberfläche (so entschieden), das Auto zeigt immer das Logo.
      */
     private fun resolve(uri: Uri): File? {
-        val ctx = context ?: return null
+        if (context == null) return null
         val segments = uri.pathSegments
-        return when {
-            segments.size == 2 && segments[0] == NowPlayingArt.PATH ->
-                keyOf(segments[1])?.let { NowPlayingArt.file(ctx, it) }
-            segments.size == 1 ->
-                keyOf(segments[0])?.let { store.fileFor(it.replace('_', ':')) }
-            else -> null
-        }
+        if (segments.size != 1) return null
+        val key = keyOf(segments[0]) ?: return null
+        return store.fileFor(key.replace('_', ':'))
     }
 
     override fun getType(uri: Uri): String = "image/*"
@@ -84,7 +79,7 @@ class LogoProvider : ContentProvider() {
         }
 
         /** Die URI zum Logo eines Senders, oder null, wenn keins im Cache liegt. */
-        fun uriFor(context: Context, store: LogoStore, station: Station): Uri? {
+        fun uriFor(store: LogoStore, station: Station): Uri? {
             val key = store.key(station)
             if (store.fileFor(key) == null) return null
             return Uri.parse("content://$AUTHORITY/${key.replace(':', '_')}")

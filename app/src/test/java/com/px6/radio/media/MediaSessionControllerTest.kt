@@ -127,8 +127,8 @@ class MediaSessionControllerTest {
 
 
     @Test
-    fun das_bild_steht_auch_als_uri_in_den_metadaten_denn_aaos_uebergeht_bitmaps() {
-        val uri = android.net.Uri.parse("content://${LogoProvider.AUTHORITY}/art/abc-12")
+    fun das_senderlogo_steht_auch_als_uri_in_den_metadaten_denn_aaos_uebergeht_bitmaps() {
+        val uri = android.net.Uri.parse("content://${LogoProvider.AUTHORITY}/dab_wdr2")
         val meta = controller.metadataOf("WDR 2", null, art = null, mediaId = "station/dab.1", artUri = uri)
         assertEquals(
             uri.toString(),

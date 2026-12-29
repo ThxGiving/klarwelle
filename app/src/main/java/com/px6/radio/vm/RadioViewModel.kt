@@ -608,17 +608,22 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                         // Change-guard: only push (and decode artwork) when the shown content changes —
                         // state emits often, decoding the slideshow every time would be wasteful.
                         val slideId = np.slideshowImage?.let { System.identityHashCode(it) } ?: 0
-                        val sig = "${np.station.id}|${np.station.name}|$subtitle|${s.isPlaying}|$slideId|${s.tuningStationId}"
+                        // Das Zählwerk des Logo-Caches gehört in den Wächter: Ein Logo, das erst
+                        // nach dem Einschalten heruntergeladen wird, muss noch veröffentlicht
+                        // werden — sonst bliebe im Auto für immer der Platzhalter stehen.
+                        val sig = "${np.station.id}|${np.station.name}|$subtitle|${s.isPlaying}|$slideId|" +
+                            "${s.tuningStationId}|${logoStore.version.value}"
                         if (sig != lastMediaSig) {
                             lastMediaSig = sig
                             val art = mediaArt(np)
-                            // AAOS zeigt nur Bilder per URI. Das Bild deshalb ablegen und seine URI
-                            // mitschicken — auf einem Hintergrund-Thread, hier wird ein PNG
-                            // geschrieben. Gleiches Bild = gleiche Prüfsumme = gleiche URI, also
-                            // kein Schreiben und kein Neuladen in der Oberfläche.
-                            val artUri = withContext(Dispatchers.IO) {
-                                com.px6.radio.media.NowPlayingArt.put(appContext, art)
-                            }
+                            // AAOS zeigt nur Bilder per URI, nicht die Bitmaps. Im Auto steht dort
+                            // immer das **Senderlogo** (so entschieden), nie die Slideshow: Ein Bild,
+                            // das im Minutentakt wechselt, ist am Steuer kein Gewinn, und die
+                            // Slideshow bleibt in unserer eigenen Oberfläche. Ohne Logo bleiben beide
+                            // Schlüssel weg, dann zeigt das System seinen Platzhalter.
+                            val artUri = runCatching {
+                                com.px6.radio.media.LogoProvider.uriFor(logoStore, np.station)
+                            }.getOrNull()
                             mediaSession?.update(
                                 np.station.name, subtitle, s.isPlaying, art,
                                 mediaId = com.px6.radio.media.MediaIds.of(np.station),

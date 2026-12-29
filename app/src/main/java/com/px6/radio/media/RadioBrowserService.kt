@@ -127,7 +127,7 @@ class RadioBrowserService : MediaBrowserServiceCompat() {
         station.subtitle.takeIf { it.isNotBlank() }?.let { builder.setSubtitle(it) }
         // Logo als URI, nicht als Bitmap: 40 Bitmaps in einer Liste sprengen den Binder.
         vm?.logoStore?.let { store ->
-            runCatching { LogoProvider.uriFor(this, store, station) }.getOrNull()
+            runCatching { LogoProvider.uriFor(store, station) }.getOrNull()
                 ?.let { builder.setIconUri(it) }
         }
         return MediaItem(builder.build(), MediaItem.FLAG_PLAYABLE)

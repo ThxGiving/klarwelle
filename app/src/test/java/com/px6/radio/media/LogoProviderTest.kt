@@ -6,6 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import com.px6.radio.logo.LogoStore
+import com.px6.radio.model.Band
+import com.px6.radio.model.Station
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -82,5 +85,34 @@ class LogoProviderTest {
         assertNull(p.query(uri("dab_wdr2"), null, null, null, null))
         assertEquals(0, p.delete(uri("dab_wdr2"), null, null))
         assertEquals(0, p.update(uri("dab_wdr2"), null, null, null))
+    }
+
+    // ---- die URI, die im Auto das Bild liefert ------------------------------------------------
+
+    private val wdr2 = Station(
+        id = "dab.1", name = "WDR 2", band = Band.DAB, subtitle = "",
+        logoInitials = "", logoStart = 0, logoEnd = 0,
+    )
+
+    @Test
+    fun ohne_logo_gibt_es_keine_uri_und_damit_den_platzhalter_des_systems() {
+        assertNull(
+            "eine URI ins Leere ließe die Medien-Oberfläche auf ein Bild warten, das nie kommt",
+            LogoProvider.uriFor(LogoStore(context), wdr2),
+        )
+    }
+
+    @Test
+    fun mit_logo_zeigt_die_uri_auf_diesen_provider_und_liefert_das_bild() {
+        val store = LogoStore(context)
+        putLogo(store.key(wdr2).replace(':', '_'))
+
+        val uri = LogoProvider.uriFor(store, wdr2)
+        assertNotNull(uri)
+        assertEquals(LogoProvider.AUTHORITY, uri!!.authority)
+
+        val fd = provider().openFile(uri, "r")
+        assertNotNull("das Auto zeigt sonst den Platzhalter statt des Senderlogos", fd)
+        fd?.close()
     }
 }
