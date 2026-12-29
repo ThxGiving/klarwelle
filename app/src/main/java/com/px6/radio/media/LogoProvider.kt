@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.px6.radio.logo.LogoStore
 import com.px6.radio.model.Station
+import java.io.File
 
 /**
  * Senderlogos für die Medien-Oberfläche des Autos.
@@ -32,9 +33,25 @@ class LogoProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         if (mode != "r") return null
-        val key = keyOf(uri.lastPathSegment) ?: return null
-        val file = store.fileFor(key.replace('_', ':')) ?: return null
+        val file = resolve(uri) ?: return null
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    /**
+     * Zwei Arten von URI, beide ohne Pfade:
+     *  - `/<schlüssel>` — ein Senderlogo aus dem Cache,
+     *  - `/art/<prüfsumme>` — das Bild der laufenden Wiedergabe (bei DAB die Slideshow).
+     */
+    private fun resolve(uri: Uri): File? {
+        val ctx = context ?: return null
+        val segments = uri.pathSegments
+        return when {
+            segments.size == 2 && segments[0] == NowPlayingArt.PATH ->
+                keyOf(segments[1])?.let { NowPlayingArt.file(ctx, it) }
+            segments.size == 1 ->
+                keyOf(segments[0])?.let { store.fileFor(it.replace('_', ':')) }
+            else -> null
+        }
     }
 
     override fun getType(uri: Uri): String = "image/*"

@@ -125,4 +125,29 @@ class MediaSessionControllerTest {
         )
     }
 
+
+    @Test
+    fun das_bild_steht_auch_als_uri_in_den_metadaten_denn_aaos_uebergeht_bitmaps() {
+        val uri = android.net.Uri.parse("content://${LogoProvider.AUTHORITY}/art/abc-12")
+        val meta = controller.metadataOf("WDR 2", null, art = null, mediaId = "station/dab.1", artUri = uri)
+        assertEquals(
+            uri.toString(),
+            meta.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI),
+        )
+        assertEquals(
+            uri.toString(),
+            meta.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI),
+        )
+        assertEquals(
+            "station/dab.1",
+            meta.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_MEDIA_ID),
+        )
+    }
+
+    @Test
+    fun ohne_bild_steht_keine_leere_uri_in_den_metadaten() {
+        val meta = controller.metadataOf("WDR 2", null)
+        assertEquals(null, meta.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI))
+        assertEquals(null, meta.getString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI))
+    }
 }

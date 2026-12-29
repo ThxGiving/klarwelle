@@ -108,15 +108,17 @@ class MediaSessionController(context: Context) {
     /** The session's token — the notification of [PlaybackService] mirrors this one session. */
     val token: MediaSessionCompat.Token get() = session.sessionToken
 
-    fun update(
+    /**
+     * Die Metadaten als eigene Funktion, damit prüfbar ist, was wirklich darin steht — die Session
+     * selbst gibt sie im Test nicht wieder her.
+     */
+    internal fun metadataOf(
         stationName: String,
         subtitle: String?,
-        playing: Boolean,
         art: Bitmap? = null,
         mediaId: String? = null,
-        buffering: Boolean = false,
-    ) {
-        session.setMetadata(
+        artUri: android.net.Uri? = null,
+    ): MediaMetadataCompat =
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, stationName)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, subtitle.orEmpty())
@@ -135,8 +137,29 @@ class MediaSessionController(context: Context) {
                         putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, art)
                     }
                 }
+                .apply {
+                    // AAOS 11 übergeht Bitmaps und zeigt **nur** Bilder per URI — ohne diese beiden
+                    // Schlüssel steht in Medien-Oberfläche und Startbildschirm eine Note statt des
+                    // Senderlogos. Die URI zeigt auf den LogoProvider und trägt die Prüfsumme des
+                    // Bildes: neues Bild, neue URI, sonst lädt die Oberfläche nicht neu.
+                    if (artUri != null) {
+                        val uri = artUri.toString()
+                        putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, uri)
+                        putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, uri)
+                    }
+                }
                 .build()
-        )
+
+    fun update(
+        stationName: String,
+        subtitle: String?,
+        playing: Boolean,
+        art: Bitmap? = null,
+        mediaId: String? = null,
+        buffering: Boolean = false,
+        artUri: android.net.Uri? = null,
+    ) {
+        session.setMetadata(metadataOf(stationName, subtitle, art, mediaId, artUri))
         session.setPlaybackState(
             PlaybackStateCompat.Builder()
                 .setState(

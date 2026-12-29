@@ -611,12 +611,21 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                         val sig = "${np.station.id}|${np.station.name}|$subtitle|${s.isPlaying}|$slideId|${s.tuningStationId}"
                         if (sig != lastMediaSig) {
                             lastMediaSig = sig
+                            val art = mediaArt(np)
+                            // AAOS zeigt nur Bilder per URI. Das Bild deshalb ablegen und seine URI
+                            // mitschicken — auf einem Hintergrund-Thread, hier wird ein PNG
+                            // geschrieben. Gleiches Bild = gleiche Prüfsumme = gleiche URI, also
+                            // kein Schreiben und kein Neuladen in der Oberfläche.
+                            val artUri = withContext(Dispatchers.IO) {
+                                com.px6.radio.media.NowPlayingArt.put(appContext, art)
+                            }
                             mediaSession?.update(
-                                np.station.name, subtitle, s.isPlaying, mediaArt(np),
+                                np.station.name, subtitle, s.isPlaying, art,
                                 mediaId = com.px6.radio.media.MediaIds.of(np.station),
                                 // Noch am Einrasten: die Medien-Oberfläche soll warten anzeigen,
                                 // nicht "spielt" für etwas, das noch stumm ist.
                                 buffering = s.tuningStationId == np.station.id,
+                                artUri = artUri,
                             )
                             // Hold the process in the foreground for as long as something plays.
                             // Without it the radio stops the moment the user leaves the app on an
@@ -627,7 +636,7 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                             // Dieselbe Quelle auch aufs Startbildschirm-Widget (tut nichts, solange
                             // keins liegt).
                             com.px6.radio.widget.RadioWidget.publish(
-                                appContext, np.station.name, subtitle, s.isPlaying, mediaArt(np),
+                                appContext, np.station.name, subtitle, s.isPlaying, art,
                             )
                         }
                     }
