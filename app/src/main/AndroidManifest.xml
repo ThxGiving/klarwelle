@@ -111,12 +111,15 @@
             </intent-filter>
         </service>
 
-        <!-- Senderlogos für diese Liste. Nur lesen, nur aus dem Logo-Cache, kein Export nach
-             außen: Die Medien-Oberfläche bekommt die Leseerlaubnis über die URI selbst. -->
+        <!-- Senderlogos für diese Liste. Offen, weil die Medien-App des Autos die URI in ihrem
+             eigenen Prozess öffnet und ihr niemand eine Leseerlaubnis pro URI erteilt — mit
+             exported="false" stürzte sie mit einer SecurityException ab. Der Provider liefert nur
+             lesend und nur Dateien aus dem Logo-Cache, also Senderlogos; Pfade nimmt er nicht an
+             (siehe LogoProvider.keyOf). -->
         <provider
             android:name=".media.LogoProvider"
             android:authorities="io.github.thxgiving.klarwelle.logos"
-            android:exported="false"
+            android:exported="true"
             android:grantUriPermissions="true" />
 
         <!-- Startbildschirm-Widget. exported=true, weil Widget-Provider die Update-Broadcasts des

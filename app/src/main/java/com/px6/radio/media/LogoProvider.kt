@@ -15,9 +15,14 @@ import com.px6.radio.model.Station
  * Eine Senderliste als `MediaItem`s trägt ihre Bilder entweder als Bitmap oder als URI. Bitmaps
  * sprengen bei 40 Sendern die Binder-Grenze — also URIs, und für URIs braucht es einen Provider.
  *
- * Er liefert **nur** Dateien aus dem Logo-Cache und nimmt dafür ausschließlich fertige Schlüssel an,
- * keine Pfade: Alles, was nicht aus Kleinbuchstaben, Ziffern, `_`, `-` und `.` besteht, wird
- * abgelehnt. Damit kann aus einer URI kein `../` werden. Nur lesen, nichts anderes.
+ * Er ist nach außen offen (`exported="true"`), weil die Medien-App des Autos die Logo-URI selbst
+ * öffnet: Ein eigener Prozess, ein fremdes UID, und eine Leseerlaubnis pro URI gibt ihr niemand —
+ * mit `exported="false"` stürzte sie mit einer `SecurityException` ab. Preisgegeben werden dabei
+ * Senderlogos, also genau die Bilder, die ohnehin öffentlich gesendet werden.
+ *
+ * Offen heißt aber auch: Jede App darf hier anklopfen. Deshalb liefert er **nur** Dateien aus dem
+ * Logo-Cache und nimmt ausschließlich fertige Schlüssel an, keine Pfade — siehe [keyOf]. Nur lesen,
+ * nichts anderes.
  */
 class LogoProvider : ContentProvider() {
 
@@ -27,7 +32,7 @@ class LogoProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         if (mode != "r") return null
-        val key = uri.lastPathSegment?.takeIf { SAFE.matches(it) } ?: return null
+        val key = keyOf(uri.lastPathSegment) ?: return null
         val file = store.fileFor(key.replace('_', ':')) ?: return null
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
@@ -42,7 +47,24 @@ class LogoProvider : ContentProvider() {
 
     companion object {
         const val AUTHORITY = "io.github.thxgiving.klarwelle.logos"
-        private val SAFE = Regex("[a-z0-9_.-]{1,120}")
+
+        /** Kleinbuchstaben, Ziffern, `_`, `-`, `.` — kein Pfadtrenner, keine Großbuchstaben. */
+        private val SAFE = Regex("[a-z0-9_.\\-]{1,120}")
+
+        /**
+         * Der Schlüssel aus einer URI, oder null, wenn er keiner ist.
+         *
+         * Ein Name wie `..` wird abgewiesen, obwohl er auf diesem Weg gar nicht aus dem
+         * Logo-Verzeichnis herausführen könnte (es kommt immer `.img` dahinter und nie ein `/`
+         * hinein). Verlassen wollen wir uns darauf nicht: Wer einen Dateinamen aus einer fremden
+         * Eingabe baut, prüft ihn, und nicht die Kette dahinter.
+         */
+        internal fun keyOf(segment: String?): String? {
+            val s = segment ?: return null
+            if (!SAFE.matches(s)) return null          // leer, zu lang oder fremde Zeichen
+            if (s.startsWith(".") || s.contains("..")) return null
+            return s
+        }
 
         /** Die URI zum Logo eines Senders, oder null, wenn keins im Cache liegt. */
         fun uriFor(context: Context, store: LogoStore, station: Station): Uri? {
