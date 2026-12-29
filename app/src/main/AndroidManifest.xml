@@ -34,7 +34,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Lets a privileged/system-installed app self-grant USB access (UsbManager.grantPermission) so
          the DAB stick never triggers the per-boot permission dialog. Signature|privileged — a no-op
-         on a normal install (we fall back to the runtime prompt), but many head-unit ROMs honour it. -->
+         on a normal install (we fall back to the runtime prompt), but many head-unit ROMs honour it.
+         Der Kommentar stand hier bisher ohne die Berechtigung selbst, die Selbsterteilung konnte
+         also nie greifen (Befund der System-Seite, docs/android-automotive-anbindung.md Antwort 4). -->
+    <uses-permission android:name="android.permission.MANAGE_USB" />
     <!-- No storage permission needed: diagnostics/logs go to app-specific external dirs
          (getExternalFilesDirs, e.g. USB/Android/data/…/files) and the logo cache to filesDir. -->
 

@@ -69,10 +69,38 @@ object DabUsb {
      *  - denied or timed out → false (caller skips DAB init cleanly).
      * Never throws.
      */
+    /**
+     * `UsbManager.grantPermission` ist versteckt (`@SystemApi`, Schutzstufe `signature|privileged`).
+     * Deshalb über Reflection und ergebnisoffen: Auf einem gewöhnlichen Gerät gibt es die Methode
+     * zwar, sie wirft aber — das ist kein Fehlerfall, sondern der Normalfall außerhalb des Images.
+     */
+    private fun grantSelf(um: UsbManager, dev: android.hardware.usb.UsbDevice, pkg: String): Boolean {
+        runCatching {
+            UsbManager::class.java
+                .getMethod("grantPermission", android.hardware.usb.UsbDevice::class.java, String::class.java)
+                .invoke(um, dev, pkg)
+        }.onFailure {
+            runCatching {
+                @Suppress("DiscouragedPrivateApi")
+                UsbManager::class.java
+                    .getMethod("grantPermission", android.hardware.usb.UsbDevice::class.java)
+                    .invoke(um, dev)
+            }
+        }
+        return runCatching { um.hasPermission(dev) }.getOrDefault(false)
+    }
+
     suspend fun ensurePermission(ctx: Context, awaitMs: Long = 30_000L): Boolean {
         val um = ctx.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return true
         val dev = stick(ctx) ?: return true
         if (um.hasPermission(dev)) return true
+        // Als privilegierte App im eigenen Image (MANAGE_USB) dürfen wir uns den Zugriff selbst
+        // erteilen — dann fragt niemand nach einem Stick, der fest verbaut ist. Auf einem normalen
+        // Gerät schlägt das fehl und der Dialog kommt wie bisher.
+        if (grantSelf(um, dev, ctx.packageName)) {
+            Log.i(TAG, "USB-Zugriff selbst erteilt (privilegierte App)")
+            return true
+        }
         Log.i(TAG, "DAB stick present without USB permission — requesting before omri init")
         val granted = withTimeoutOrNull(awaitMs) {
             suspendCancellableCoroutine { cont ->
