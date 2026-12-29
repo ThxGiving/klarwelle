@@ -231,6 +231,13 @@ class LogoStore(context: Context) {
         }.onFailure { Log.w(TAG, "clear failed: ${it.message}") }
     }
 
+    /**
+     * Die Datei zu einem Schlüssel, falls es sie gibt — einziger Weg nach außen für den
+     * [com.px6.radio.media.LogoProvider]. Der reicht Logos an die Medien-Oberfläche weiter, die
+     * lange Listen nicht als Bitmaps über den Binder verträgt.
+     */
+    fun fileFor(key: String): File? = file(key).takeIf { it.isFile }
+
     private fun file(key: String) = File(dir, key.replace(':', '_') + ".img")
 
     private fun writeIndex() {

@@ -35,6 +35,8 @@ class MediaSessionController(context: Context) {
         val onStop: () -> Unit,
         val onNext: () -> Unit,
         val onPrev: () -> Unit,
+        val onPlayMediaId: (String) -> Unit,
+        val onPlaySearch: (String?) -> Unit,
     )
 
     @Volatile private var handlers: Handlers? = null
@@ -51,6 +53,16 @@ class MediaSessionController(context: Context) {
             override fun onPause() = dispatch(Transport.STOP)
             override fun onSkipToNext() = dispatch(Transport.NEXT)
             override fun onSkipToPrevious() = dispatch(Transport.PREV)
+
+            /** Ein Sender aus der Medien-Oberfläche des Autos. */
+            override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) {
+                mediaId?.let { dispatchMediaId(it) }
+            }
+
+            /** Sprachbefehl („spiel WDR 2"). Leere Suche = weiter wie zuletzt. */
+            override fun onPlayFromSearch(query: String?, extras: android.os.Bundle?) {
+                dispatchSearch(query)
+            }
         })
         isActive = true
     }
@@ -69,9 +81,22 @@ class MediaSessionController(context: Context) {
         }
     }
 
+    /** Ein Sender aus der Medien-Oberfläche — dieselbe Weiche wie [dispatch]. */
+    internal fun dispatchMediaId(mediaId: String) { handlers?.onPlayMediaId?.invoke(mediaId) }
+
+    /** Ein Sprachbefehl. Ohne Suchtext heißt das „weiter wie zuletzt". */
+    internal fun dispatchSearch(query: String?) { handlers?.onPlaySearch?.invoke(query) }
+
     /** Das ViewModel übernimmt die Tasten. */
-    fun attach(onPlay: () -> Unit, onStop: () -> Unit, onNext: () -> Unit, onPrev: () -> Unit) {
-        handlers = Handlers(onPlay, onStop, onNext, onPrev)
+    fun attach(
+        onPlay: () -> Unit,
+        onStop: () -> Unit,
+        onNext: () -> Unit,
+        onPrev: () -> Unit,
+        onPlayMediaId: (String) -> Unit = {},
+        onPlaySearch: (String?) -> Unit = {},
+    ) {
+        handlers = Handlers(onPlay, onStop, onNext, onPrev, onPlayMediaId, onPlaySearch)
     }
 
     /** Das ViewModel ist weg — Tasten laufen ins Leere, die Session bleibt. */
@@ -83,13 +108,22 @@ class MediaSessionController(context: Context) {
     /** The session's token — the notification of [PlaybackService] mirrors this one session. */
     val token: MediaSessionCompat.Token get() = session.sessionToken
 
-    fun update(stationName: String, subtitle: String?, playing: Boolean, art: Bitmap? = null) {
+    fun update(
+        stationName: String,
+        subtitle: String?,
+        playing: Boolean,
+        art: Bitmap? = null,
+        mediaId: String? = null,
+        buffering: Boolean = false,
+    ) {
         session.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, stationName)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, subtitle.orEmpty())
                 .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, stationName)
                 .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, subtitle.orEmpty())
+                // Damit die Medien-Oberfläche den laufenden Sender in ihrer Liste markieren kann.
+                .apply { if (mediaId != null) putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, mediaId) }
                 .apply {
                     // Station logo (or the live DAB slideshow) as album art — so a launcher widget,
                     // Android Auto and a cluster media page show our artwork instead of the generic
@@ -107,7 +141,13 @@ class MediaSessionController(context: Context) {
             PlaybackStateCompat.Builder()
                 .setState(
                     // Live radio: playing vs STOPPED (not PAUSED) — the widget shows Play/Stop, no pause.
-                    if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_STOPPED,
+                    // BUFFERING, solange ein Sender noch einrastet: Die Medien-Oberfläche zeigt dann
+                    // einen Wartezustand statt "spielt" für etwas, das noch stumm ist.
+                    when {
+                        buffering -> PlaybackStateCompat.STATE_BUFFERING
+                        playing -> PlaybackStateCompat.STATE_PLAYING
+                        else -> PlaybackStateCompat.STATE_STOPPED
+                    },
                     PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f,
                 )
                 .setActions(
@@ -121,7 +161,10 @@ class MediaSessionController(context: Context) {
                         PlaybackStateCompat.ACTION_PAUSE or
                         PlaybackStateCompat.ACTION_PLAY_PAUSE or
                         PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
-                        PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                        PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or
+                        // Medien-Oberfläche und Sprachbefehl.
+                        PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or
+                        PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
                 )
                 .build()
         )
@@ -136,6 +179,21 @@ class MediaSessionController(context: Context) {
             PlaybackStateCompat.Builder()
                 .setState(PlaybackStateCompat.STATE_STOPPED, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f)
                 .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_PAUSE)
+                .build()
+        )
+    }
+
+    /**
+     * Etwas ist schiefgegangen und der Nutzer sieht nur die Medien-Oberfläche — dort gehört der
+     * Grund hin, kurz und übersetzt („Kein DAB-Empfänger angeschlossen"), sonst wartet er vor einer
+     * Liste, die nichts tut.
+     */
+    fun error(message: String) {
+        session.setPlaybackState(
+            PlaybackStateCompat.Builder()
+                .setState(PlaybackStateCompat.STATE_ERROR, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setErrorMessage(PlaybackStateCompat.ERROR_CODE_APP_ERROR, message)
+                .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID)
                 .build()
         )
     }

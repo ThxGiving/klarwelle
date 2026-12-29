@@ -96,6 +96,26 @@
             </intent-filter>
         </service>
 
+        <!-- Klarwelle in der Medien-Oberfläche des Autos (Android Automotive): Das System zeigt
+             den Senderbaum selbst an, auch während der Fahrt. Gespielt wird weiter im ViewModel. -->
+        <service
+            android:name=".media.RadioBrowserService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Senderlogos für diese Liste. Nur lesen, nur aus dem Logo-Cache, kein Export nach
+             außen: Die Medien-Oberfläche bekommt die Leseerlaubnis über die URI selbst. -->
+        <provider
+            android:name=".media.LogoProvider"
+            android:authorities="io.github.thxgiving.klarwelle.logos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <!-- Startbildschirm-Widget. exported=true, weil Widget-Provider die Update-Broadcasts des
              Systems empfangen müssen und ältere Launcher (HCT New auf den Malaysk-ROMs) sonst gar
              nichts anzeigen. Die eigenen Aktionen darin sind reine Transportbefehle an unsere

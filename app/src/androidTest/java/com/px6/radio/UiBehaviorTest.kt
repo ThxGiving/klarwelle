@@ -124,6 +124,11 @@ class UiBehaviorTest {
                     onScanDab = { rec.scanDab() }, onScanFm = { rec.scanFm() },
                     skins = emptyList(), frontends = listOf(TilesFrontend, SplitFrontend),
                     onClearPreset = { rec.clearPreset(it) }, presets = emptyList(),
+                    // Nachgezogen: SettingsScreen hat diese drei Angaben inzwischen (Scan-Dauer,
+                    // Senderliste, Zählwerk je Band). Für diesen Test sind sie leer.
+                    scanStartedAtMs = 0L,
+                    dabStations = emptyList(),
+                    stationCounts = emptyMap(),
                     logoCount = 3, logoDownloading = false, logoStatus = null,
                     onDownloadLogos = { rec.downloadLogos() }, onClearLogos = { rec.clearLogos() },
                     onRefreshRadioDns = {}, onResetBackends = {}, onDeleteDiagnostics = {},

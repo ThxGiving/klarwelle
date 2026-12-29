@@ -31,6 +31,8 @@ class MediaSessionControllerTest {
         onStop = { seen += "stop" },
         onNext = { seen += "next" },
         onPrev = { seen += "prev" },
+        onPlayMediaId = { seen += "id:$it" },
+        onPlaySearch = { seen += "suche:${it ?: "-"}" },
     )
 
     private fun settle() = ShadowLooper.idleMainLooper()
@@ -58,6 +60,8 @@ class MediaSessionControllerTest {
         attach()
         controller.detach()
         Transport.values().forEach(controller::dispatch)
+        controller.dispatchMediaId("station/dab.1")
+        controller.dispatchSearch("WDR 2")
         assertTrue("Taste trotz Aushängen durchgereicht: $seen", seen.isEmpty())
     }
 
@@ -82,4 +86,43 @@ class MediaSessionControllerTest {
             android.support.v4.media.session.PlaybackStateCompat.STATE_STOPPED, state?.state,
         )
     }
+
+    @Test
+    fun die_medien_oberflaeche_spielt_ueber_die_sender_id() {
+        attach()
+        controller.dispatchMediaId("station/dab.1")
+        assertEquals(listOf("id:station/dab.1"), seen)
+    }
+
+    @Test
+    fun ein_sprachbefehl_kommt_mit_und_ohne_suchtext_an() {
+        attach()
+        controller.dispatchSearch("WDR 2")
+        controller.dispatchSearch(null)
+        assertEquals(listOf("suche:WDR 2", "suche:-"), seen)
+    }
+
+    @Test
+    fun ein_fehler_steht_mit_grund_in_der_session() {
+        attach()
+        controller.error("Kein DAB-Empfänger angeschlossen")
+        settle()
+        val state = MediaControllerCompat(context, controller.token).playbackState
+        assertEquals(
+            android.support.v4.media.session.PlaybackStateCompat.STATE_ERROR, state?.state,
+        )
+        assertEquals("Kein DAB-Empfänger angeschlossen", state?.errorMessage?.toString())
+    }
+
+    @Test
+    fun waehrend_des_einrastens_meldet_die_session_warten_statt_spielt() {
+        attach()
+        controller.update("WDR 2", null, playing = true, buffering = true)
+        settle()
+        val state = MediaControllerCompat(context, controller.token).playbackState
+        assertEquals(
+            android.support.v4.media.session.PlaybackStateCompat.STATE_BUFFERING, state?.state,
+        )
+    }
+
 }

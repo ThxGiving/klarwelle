@@ -420,6 +420,8 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                         onStop = { if (_state.value.isPlaying) togglePlay() },
                         onNext = ::next,
                         onPrev = ::prev,
+                        onPlayMediaId = ::playMediaId,
+                        onPlaySearch = ::playFromSearch,
                     )
                 }
             }
@@ -576,10 +578,16 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                         // Change-guard: only push (and decode artwork) when the shown content changes —
                         // state emits often, decoding the slideshow every time would be wasteful.
                         val slideId = np.slideshowImage?.let { System.identityHashCode(it) } ?: 0
-                        val sig = "${np.station.id}|${np.station.name}|$subtitle|${s.isPlaying}|$slideId"
+                        val sig = "${np.station.id}|${np.station.name}|$subtitle|${s.isPlaying}|$slideId|${s.tuningStationId}"
                         if (sig != lastMediaSig) {
                             lastMediaSig = sig
-                            mediaSession?.update(np.station.name, subtitle, s.isPlaying, mediaArt(np))
+                            mediaSession?.update(
+                                np.station.name, subtitle, s.isPlaying, mediaArt(np),
+                                mediaId = com.px6.radio.media.MediaIds.of(np.station),
+                                // Noch am Einrasten: die Medien-Oberfläche soll warten anzeigen,
+                                // nicht "spielt" für etwas, das noch stumm ist.
+                                buffering = s.tuningStationId == np.station.id,
+                            )
                             // Hold the process in the foreground for as long as something plays.
                             // Without it the radio stops the moment the user leaves the app on an
                             // ordinary tablet: Android only protects audio that belongs to a
@@ -1202,6 +1210,47 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
     }
 
     override fun selectStation(station: Station) { userTune(station) }
+
+    /**
+     * Ein Sender aus der Medien-Oberfläche des Autos (`station/<id>`). Unbekannte ID: Fehlerzustand
+     * in der Session, kein Absturz — der Nutzer sieht dort einen Grund statt einer Liste, die nichts
+     * tut.
+     */
+    fun playMediaId(mediaId: String) {
+        val id = com.px6.radio.media.MediaIds.stationId(mediaId)
+        val station = id?.let { sid -> _state.value.stations.firstOrNull { it.id == sid } }
+        if (station == null) {
+            mediaSession?.error(appContext.getString(R.string.media_error_unknown_station))
+            return
+        }
+        userTune(station)
+        if (!_state.value.isPlaying) togglePlay()
+    }
+
+    /**
+     * Sprachbefehl. Ohne Suchtext: weiter wie zuletzt. Mit Suchtext: Name vergleichen, Favoriten
+     * zuerst — wer „spiel WDR 2" sagt, meint seinen Favoriten und nicht den gleichnamigen Treffer
+     * weit unten in der Liste.
+     */
+    fun playFromSearch(query: String?) {
+        val text = query?.trim().orEmpty()
+        if (text.isEmpty()) {
+            if (!_state.value.isPlaying) togglePlay()
+            return
+        }
+        val s = _state.value
+        val favorites = s.presets.sortedBy { it.index }.mapNotNull { slot ->
+            slot.stationId?.let { id -> s.stations.firstOrNull { it.id == id } }
+        }
+        val hit = (favorites + s.stations).firstOrNull { it.name.equals(text, ignoreCase = true) }
+            ?: (favorites + s.stations).firstOrNull { it.name.contains(text, ignoreCase = true) }
+        if (hit == null) {
+            mediaSession?.error(appContext.getString(R.string.media_error_not_found, text))
+            return
+        }
+        userTune(hit)
+        if (!_state.value.isPlaying) togglePlay()
+    }
 
     /** A deliberate station pick by hand: the key tick, then play. */
     private fun userTune(station: Station) {
@@ -2433,7 +2482,10 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
     // ---- persistence ----
 
     private fun applyPersisted(p: Persisted) {
-        pendingAutoplayId = p.lastPlayedId            // auto-play it once it becomes available
+        // Fortsetzen nur, wenn dieser Start es will. Wird das ViewModel allein für die
+        // Medien-Oberfläche erzeugt (bloßes Blättern), bleibt der Sender gewählt, aber still.
+        val mayResume = (getApplication<android.app.Application>() as? RadioApp)?.autoplayOnCreate != false
+        pendingAutoplayId = p.lastPlayedId.takeIf { mayResume }   // auto-play it once it becomes available
         pendingAutoplaySetAtMs = android.os.SystemClock.elapsedRealtime()
         fmNames.putAll(p.fmNames)                     // restore the learned FM frequency→name memory
         _state.update { s ->

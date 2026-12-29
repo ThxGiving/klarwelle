@@ -305,4 +305,11 @@
     <string name="widget_label_small">Klarwelle პატარა</string>
     <string name="widget_label_tall">Klarwelle ვერტიკალური</string>
     <string name="widget_label_large">Klarwelle დიდი</string>
+    <!-- Medien-Oberfläche des Autos (Android Automotive) -->
+    <string name="media_tab_favorites">რჩეულები</string>
+    <string name="media_tab_dab">DAB+</string>
+    <string name="media_tab_fm">FM</string>
+    <string name="media_tab_ip">ინტერნეტი</string>
+    <string name="media_error_unknown_station">ეს რადიოსადგური აღარ არსებობს.</string>
+    <string name="media_error_not_found">ვერ მოიძებნა რადიოსადგური „%1$s“.</string>
 </resources>

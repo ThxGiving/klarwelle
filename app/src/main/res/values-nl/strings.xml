@@ -306,4 +306,11 @@
     <string name="widget_label_small">Klarwelle klein</string>
     <string name="widget_label_tall">Klarwelle staand</string>
     <string name="widget_label_large">Klarwelle groot</string>
+    <!-- Medien-Oberfläche des Autos (Android Automotive) -->
+    <string name="media_tab_favorites">Favorieten</string>
+    <string name="media_tab_dab">DAB+</string>
+    <string name="media_tab_fm">FM</string>
+    <string name="media_tab_ip">Internet</string>
+    <string name="media_error_unknown_station">Die zender bestaat niet meer.</string>
+    <string name="media_error_not_found">Geen zender gevonden voor “%1$s”.</string>
 </resources>

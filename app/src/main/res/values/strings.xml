@@ -308,4 +308,11 @@
     <string name="widget_label_small">Klarwelle klein</string>
     <string name="widget_label_tall">Klarwelle hochkant</string>
     <string name="widget_label_large">Klarwelle groß</string>
+    <!-- Medien-Oberfläche des Autos (Android Automotive) -->
+    <string name="media_tab_favorites">Favoriten</string>
+    <string name="media_tab_dab">DAB+</string>
+    <string name="media_tab_fm">UKW</string>
+    <string name="media_tab_ip">Internet</string>
+    <string name="media_error_unknown_station">Diesen Sender gibt es nicht mehr.</string>
+    <string name="media_error_not_found">Kein Sender gefunden für „%1$s“.</string>
 </resources>

@@ -305,4 +305,11 @@
     <string name="widget_label_small">Klarwelle small</string>
     <string name="widget_label_tall">Klarwelle tall</string>
     <string name="widget_label_large">Klarwelle large</string>
+    <!-- Medien-Oberfläche des Autos (Android Automotive) -->
+    <string name="media_tab_favorites">Favourites</string>
+    <string name="media_tab_dab">DAB+</string>
+    <string name="media_tab_fm">FM</string>
+    <string name="media_tab_ip">Internet</string>
+    <string name="media_error_unknown_station">That station no longer exists.</string>
+    <string name="media_error_not_found">No station found for “%1$s”.</string>
 </resources>

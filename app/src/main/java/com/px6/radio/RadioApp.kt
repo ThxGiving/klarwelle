@@ -50,8 +50,11 @@ class RadioApp : Application(), ViewModelStoreOwner {
     /**
      * Das eine ViewModel. **Nur vom Main-Thread**, wie jeder ViewModelProvider.
      */
-    fun radioViewModel(): RadioViewModel {
+    fun radioViewModel(autoplay: Boolean = true): RadioViewModel {
         check(Looper.myLooper() == Looper.getMainLooper()) { "radioViewModel() nur vom Main-Thread" }
+        // Gilt nur, falls hier wirklich eines entsteht. Ein laufendes Radio lässt sich davon nicht
+        // beirren — der Mediendienst darf nicht stoppen, was schon spielt.
+        autoplayOnCreate = autoplay
         return ViewModelProvider(
             this, ViewModelProvider.AndroidViewModelFactory.getInstance(this),
         )[RadioViewModel::class.java]
@@ -71,6 +74,13 @@ class RadioApp : Application(), ViewModelStoreOwner {
      */
     @Volatile var radioRunning: Boolean = false
         internal set
+
+    /**
+     * Darf ein frisch erzeugtes ViewModel den zuletzt gehörten Sender fortsetzen? Beim Start über
+     * den Bildschirm und übers Widget ja. Der Mediendienst des Autos dagegen wird auch gebunden,
+     * nur um die Liste zu zeigen — dann darf nichts losspielen.
+     */
+    @Volatile internal var autoplayOnCreate: Boolean = true
 
     /**
      * „Beenden": das ViewModel wirklich abräumen (löst `onCleared()` aus und gibt Tuner, Stream und
