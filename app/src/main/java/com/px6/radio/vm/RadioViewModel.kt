@@ -266,6 +266,9 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
     private var carInfo: CarInfo? = null
     // Touched from the scan coroutine (IO), the FM handler thread (onFmScanEnd) and Main
     // (stopFmScanFlag) — @Volatile so a cancel/clear is seen across all three.
+    /** Letzter in die Diagnose geschriebene UKW-Stand — damit nicht jeder RDS-Takt eine Zeile wird. */
+    private var lastFmMark: String = ""
+
     @Volatile private var fmScanJob: kotlinx.coroutines.Job? = null
     /** Completed by the MCU seek-end so the scan ends normally, without cancelling the coroutine. */
     @Volatile private var scanDone: kotlinx.coroutines.CompletableDeferred<Unit>? = null
@@ -842,6 +845,25 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
         // manual scale, so a manually dialled frequency isn't overwritten by a stale repeat.
         val freqChanged = f.freqKhz > 0 && f.freqKhz != lastFmFreqKhz
         if (f.freqKhz > 0) lastFmFreqKhz = f.freqKhz
+        // In die Diagnose: Was der Tuner meldet, ist sonst nirgends nachlesbar — und genau daran
+        // hängt das Service-Following, das ohne PI still ausfällt. Nicht nur bei der neuen Frequenz
+        // (da sind PS und PI noch nicht da, sie treffen einen Moment später ein), sondern immer
+        // dann, wenn sich daran etwas ändert. RadioText bleibt draußen, der wechselt im Sekundentakt.
+        val fmMark = "${f.freqKhz}|${f.ps}|${f.pi}|${f.pty}|${f.stereo}"
+        if (f.freqKhz > 0 && fmMark != lastFmMark) {
+            lastFmMark = fmMark
+            runCatching {
+                Diag.write(
+                    appContext, DiagFile.FM,
+                    "%s %.1f MHz PS=%s PI=%s PTY=%d %s\n".format(
+                        currentClock(), f.freqKhz / 1000.0, f.ps ?: "—",
+                        f.pi?.let { "0x%04X".format(it) } ?: "—", f.pty,
+                        if (f.stereo) "stereo" else "mono",
+                    ),
+                append = true,
+                )
+            }
+        }
         // The MCU sweep reports no percentage, but it walks the band upwards and reports where it
         // is — so the position in the band IS the progress. Never goes backwards within a sweep.
         if (_state.value.fmSeeking && f.freqKhz > 0) {
