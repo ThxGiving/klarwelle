@@ -1,0 +1,5 @@
+<!-- Unterlage des Senderlogos: hält auch ein Logo mit transparentem Rand sichtbar. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#14FFFFFF" />
+    <corners android:radius="10dp" />
+</shape>

@@ -300,4 +300,10 @@
     <string name="media_next">Volgende zender</string>
     <string name="notification_channel_playback">Weergave</string>
     <string name="notification_channel_playback_hint">Toont de zender die speelt terwijl de radio op de achtergrond loopt.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">Zender, titel en knoppen op het startscherm</string>
+    <string name="widget_idle">Tik om te starten</string>
+    <string name="widget_label_small">Klarwelle klein</string>
+    <string name="widget_label_tall">Klarwelle staand</string>
+    <string name="widget_label_large">Klarwelle groot</string>
 </resources>

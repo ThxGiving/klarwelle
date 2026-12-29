@@ -299,4 +299,10 @@
     <string name="media_next">Emisora siguiente</string>
     <string name="notification_channel_playback">Reproducción</string>
     <string name="notification_channel_playback_hint">Muestra la emisora en antena mientras la radio suena en segundo plano.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">Emisora, título y botones en la pantalla de inicio</string>
+    <string name="widget_idle">Toca para iniciar</string>
+    <string name="widget_label_small">Klarwelle pequeño</string>
+    <string name="widget_label_tall">Klarwelle vertical</string>
+    <string name="widget_label_large">Klarwelle grande</string>
 </resources>

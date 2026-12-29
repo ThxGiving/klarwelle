@@ -299,4 +299,10 @@
     <string name="media_next">Następna stacja</string>
     <string name="notification_channel_playback">Odtwarzanie</string>
     <string name="notification_channel_playback_hint">Pokazuje graną stację, gdy radio działa w tle.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">Stacja, tytuł i przyciski na ekranie głównym</string>
+    <string name="widget_idle">Dotknij, aby uruchomić</string>
+    <string name="widget_label_small">Klarwelle mały</string>
+    <string name="widget_label_tall">Klarwelle pionowy</string>
+    <string name="widget_label_large">Klarwelle duży</string>
 </resources>

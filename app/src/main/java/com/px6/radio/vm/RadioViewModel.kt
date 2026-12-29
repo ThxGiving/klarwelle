@@ -575,6 +575,11 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
                             // foreground service. The service shows the notification and nothing
                             // else — the playback stays here.
                             PlaybackService.sync(appContext, mediaSession?.token, s.isPlaying)
+                            // Dieselbe Quelle auch aufs Startbildschirm-Widget (tut nichts, solange
+                            // keins liegt).
+                            com.px6.radio.widget.RadioWidget.publish(
+                                appContext, np.station.name, subtitle, s.isPlaying, mediaArt(np),
+                            )
                         }
                     }
                 }
@@ -601,6 +606,15 @@ class RadioViewModel(app: Application) : AndroidViewModel(app), RadioActions {
         // Let the foreground notification go BEFORE the session it mirrors — otherwise it hangs
         // around for a moment showing a station nobody is playing any more.
         runCatching { PlaybackService.sync(appContext, null, playing = false) }
+        // Das Widget bleibt liegen, wenn die App weg ist: Sender und Logo stehenlassen, aber die
+        // Taste zurück auf "Play" — sonst bietet es ein Stopp für etwas an, das längst still ist.
+        runCatching {
+            com.px6.radio.widget.RadioWidget.publish(
+                appContext,
+                _state.value.nowPlaying?.station?.name ?: appContext.getString(com.px6.radio.R.string.app_name),
+                null, playing = false, art = null,
+            )
+        }
         runCatching { mediaSession?.release() }
         runCatching { hctCanBus?.release() }
         runCatching { carInfo?.release() }

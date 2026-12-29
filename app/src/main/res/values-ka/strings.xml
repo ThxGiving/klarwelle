@@ -299,4 +299,10 @@
     <string name="media_next">შემდეგი რადიოსადგური</string>
     <string name="notification_channel_playback">დაკვრა</string>
     <string name="notification_channel_playback_hint">აჩვენებს მიმდინარე რადიოსადგურს, სანამ რადიო ფონურად უკრავს.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">რადიოსადგური, სათაური და ღილაკები მთავარ ეკრანზე</string>
+    <string name="widget_idle">შეეხეთ დასაწყებად</string>
+    <string name="widget_label_small">Klarwelle პატარა</string>
+    <string name="widget_label_tall">Klarwelle ვერტიკალური</string>
+    <string name="widget_label_large">Klarwelle დიდი</string>
 </resources>

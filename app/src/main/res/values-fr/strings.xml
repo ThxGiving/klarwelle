@@ -299,4 +299,10 @@
     <string name="media_next">Station suivante</string>
     <string name="notification_channel_playback">Lecture</string>
     <string name="notification_channel_playback_hint">Affiche la station en cours tant que la radio joue en arrière-plan.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">Station, titre et touches sur l\'écran d\'accueil</string>
+    <string name="widget_idle">Appuyer pour démarrer</string>
+    <string name="widget_label_small">Klarwelle petit</string>
+    <string name="widget_label_tall">Klarwelle vertical</string>
+    <string name="widget_label_large">Klarwelle grand</string>
 </resources>

@@ -76,6 +76,23 @@ class MainActivity : ComponentActivity() {
                 "com.px6.radio.DEBUG_IP_PLAY" -> vm.debugPlayIp()
                 "com.px6.radio.DEBUG_IP_STOP" -> vm.debugStopIp()
                 "com.px6.radio.DEBUG_SCAN" -> vm.debugSimulateScan()
+                // Debug/Emulator: das Startbildschirm-Widget anheften lassen, ohne sich durch die
+                // Widget-Auswahl des Launchers zu klicken —
+                //   adb shell am broadcast -a com.px6.radio.DEBUG_PIN_WIDGET
+                "com.px6.radio.DEBUG_PIN_WIDGET" -> runCatching {
+                    val mgr = android.appwidget.AppWidgetManager.getInstance(this@MainActivity)
+                    if (android.os.Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
+                        val cls = when (intent.getStringExtra("size")) {
+                            "small" -> com.px6.radio.widget.RadioWidgetSmall::class.java
+                            "tall" -> com.px6.radio.widget.RadioWidgetTall::class.java
+                            "large" -> com.px6.radio.widget.RadioWidgetLarge::class.java
+                            else -> com.px6.radio.widget.RadioWidget::class.java
+                        }
+                        mgr.requestPinAppWidget(
+                            android.content.ComponentName(this@MainActivity, cls), null, null,
+                        )
+                    }
+                }
                 "com.px6.radio.DEBUG_EWS" -> {
                     // Optional scenario setup (debug only): set the receiver location code / test toggle
                     // so the positive matching paths can be demonstrated. Only touches settings, not
@@ -126,6 +143,7 @@ class MainActivity : ComponentActivity() {
                 IntentFilter().apply {
                     addAction("com.px6.radio.DEBUG_IP_PLAY")
                     addAction("com.px6.radio.DEBUG_SCAN")
+                    addAction("com.px6.radio.DEBUG_PIN_WIDGET")
                     addAction("com.px6.radio.DEBUG_IP_STOP")
                     addAction("com.px6.radio.DEBUG_EWS")
                 },

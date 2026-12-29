@@ -299,4 +299,10 @@
     <string name="media_next">Next station</string>
     <string name="notification_channel_playback">Playback</string>
     <string name="notification_channel_playback_hint">Shows the station on air while the radio plays in the background.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">Station, track and buttons on the home screen</string>
+    <string name="widget_idle">Tap to start</string>
+    <string name="widget_label_small">Klarwelle small</string>
+    <string name="widget_label_tall">Klarwelle tall</string>
+    <string name="widget_label_large">Klarwelle large</string>
 </resources>

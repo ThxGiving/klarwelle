@@ -91,6 +91,62 @@
             </intent-filter>
         </service>
 
+        <!-- Startbildschirm-Widget. exported=true, weil Widget-Provider die Update-Broadcasts des
+             Systems empfangen müssen und ältere Launcher (HCT New auf den Malaysk-ROMs) sonst gar
+             nichts anzeigen. Die eigenen Aktionen darin sind reine Transportbefehle an unsere
+             MediaSession — dasselbe, was jede App über die Session ohnehin auslösen kann. -->
+        <receiver
+            android:name=".widget.RadioWidget"
+            android:label="@string/app_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.px6.radio.widget.PLAY" />
+                <action android:name="com.px6.radio.widget.STOP" />
+                <action android:name="com.px6.radio.widget.NEXT" />
+                <action android:name="com.px6.radio.widget.PREV" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radio_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RadioWidgetSmall"
+            android:label="@string/widget_label_small"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radio_small" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RadioWidgetTall"
+            android:label="@string/widget_label_tall"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radio_tall" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.RadioWidgetLarge"
+            android:label="@string/widget_label_large"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radio_large" />
+        </receiver>
+
     </application>
 
 </manifest>

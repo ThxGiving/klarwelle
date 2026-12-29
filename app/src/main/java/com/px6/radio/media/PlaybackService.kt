@@ -181,6 +181,13 @@ class PlaybackService : Service() {
          * Never throws: Android 12 and newer refuse a foreground start from the background in some
          * situations, and a refused notification must not take the radio down with it.
          */
+        /**
+         * Die laufende Session, oder null, wenn gerade keine da ist — also auch immer dann, wenn
+         * unser Prozess frisch gestartet wurde. Genau das braucht das Startbildschirm-Widget, um zu
+         * entscheiden, ob es die Session bedienen kann oder die App hochfahren muss.
+         */
+        fun liveSessionToken(): MediaSessionCompat.Token? = sessionToken
+
         fun sync(context: Context, token: MediaSessionCompat.Token?, playing: Boolean) {
             sessionToken = token
             val intent = Intent(context, PlaybackService::class.java)

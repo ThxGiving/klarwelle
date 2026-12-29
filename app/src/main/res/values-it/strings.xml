@@ -299,4 +299,10 @@
     <string name="media_next">Stazione successiva</string>
     <string name="notification_channel_playback">Riproduzione</string>
     <string name="notification_channel_playback_hint">Mostra la stazione in onda mentre la radio suona in secondo piano.</string>
+    <!-- Startbildschirm-Widget -->
+    <string name="widget_hint">Stazione, titolo e tasti nella schermata Home</string>
+    <string name="widget_idle">Tocca per avviare</string>
+    <string name="widget_label_small">Klarwelle piccolo</string>
+    <string name="widget_label_tall">Klarwelle verticale</string>
+    <string name="widget_label_large">Klarwelle grande</string>
 </resources>
