@@ -195,6 +195,27 @@ class BroadcastRadioTuner private constructor(
         /** Das Feature, ohne das es diesen Weg auf dem Gerät gar nicht gibt. */
         const val FEATURE = "android.hardware.broadcastradio"
 
+        /** Ohne sie antwortet listModules mit PERMISSION_DENIED — signature|privileged. */
+        const val PERMISSION = "android.permission.ACCESS_BROADCAST_RADIO"
+
+        /** `Context.RADIO_SERVICE` — die Konstante selbst ist versteckt. */
+        private const val SERVICE = "broadcastradio"
+
+        /**
+         * Der RadioManager auf zwei Wegen. Normalerweise über `getSystemService`; liefert das null —
+         * am Gerät gesehen, obwohl Feature und Berechtigung da waren —, bleibt der öffentliche
+         * Konstruktor `RadioManager(Context)`. Er wirft, wenn der Binder-Dienst wirklich fehlt, und
+         * genau das ist dann die ehrliche Antwort.
+         */
+        private fun radioManager(context: Context): RadioManager? {
+            runCatching { context.getSystemService(SERVICE) as? RadioManager }
+                .getOrNull()?.let { return it }
+            return runCatching {
+                RadioManager::class.java.getConstructor(Context::class.java).newInstance(context)
+            }.onFailure { Log.i(TAG, "RadioManager(Context): ${it.cause?.message ?: it.message}") }
+                .getOrNull()
+        }
+
         /**
          * Baut den Tuner, wenn dieses Gerät ihn hat: Feature vorhanden, Berechtigung erteilt und ein
          * AM/FM-Modul gemeldet. Sonst null — ein Tablet ohne Radio ist kein Fehlerfall.
@@ -204,10 +225,17 @@ class BroadcastRadioTuner private constructor(
             onScanHit: (Int) -> Unit = {},
             onScanEnd: () -> Unit = {},
         ): BroadcastRadioTuner? {
-            if (!context.packageManager.hasSystemFeature(FEATURE)) return null
-            val manager = runCatching {
-                context.getSystemService("broadcastradio") as? RadioManager
-            }.onFailure { Log.i(TAG, "kein RadioManager: ${it.message}") }.getOrNull() ?: return null
+            val hasFeature = context.packageManager.hasSystemFeature(FEATURE)
+            val granted = context.checkSelfPermission(PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            // Beide Angaben in einer Zeile: Ohne sie ist am Gerät nicht zu unterscheiden, ob das
+            // Image keinen Tuner hat oder ob die App nur nicht privilegiert installiert ist.
+            Log.i(TAG, "Android-Radio: Feature=$hasFeature Berechtigung=$granted")
+            if (!hasFeature) return null
+            val manager = radioManager(context)
+            if (manager == null) {
+                Log.i(TAG, "kein RadioManager — dieses Image veröffentlicht den Dienst nicht")
+                return null
+            }
             val modules = ArrayList<RadioManager.ModuleProperties>()
             val status = runCatching { manager.listModules(modules) }
                 .onFailure { Log.i(TAG, "listModules: ${it.message}") }

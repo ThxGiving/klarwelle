@@ -69,7 +69,11 @@ object AnalogTuners {
         val carManager = CarManagerTuner(
             context, onSwc = onSwc, onScanHit = onScanHit, onScanEnd = onScanEnd, paramSink = paramSink,
         )
-        if (carManager.available) return carManager
+        if (carManager.available) {
+            android.util.Log.i(TAG, "UKW über CarManager (${carManager.mode})")
+            return carManager
+        }
+        android.util.Log.i(TAG, "kein CarManager (präsent=${carManager.carManagerPresent}) — Android-Weg prüfen")
 
         // 2. Sonst der Android-Weg, falls dieses Gerät ihn hat.
         val broadcast = runCatching {
